@@ -3,217 +3,688 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Selección de candidatos</title>
+<title>La mesa del selector</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --fondo:#f6f6f4; --tarjeta:#fcfcfb; --texto:#0b0b0b; --suave:#52514e; --borde:#dddcd6;
-          --barra:#2a78d6; --apagada:#a5a49c; --pista:#ecebe6; }
-  @media (prefers-color-scheme: dark) {
-    :root { --fondo:#111110; --tarjeta:#1a1a19; --texto:#fff; --suave:#c3c2b7; --borde:#383835;
-            --barra:#3987e5; --apagada:#6b6a64; --pista:#2c2c2a; }
+  /* Sistema: hueso, tinta, un acento (pasa / acción) y terracota (solo "no continúan"). */
+  :root {
+    color-scheme: light;
+    --hueso:#F6F3EC; --blanco:#FFFFFF; --tinta:#1B1F2A; --tinta-2:#565B68;
+    --linea:#E3DED2; --acento:#0F5C57; --alerta:#B4492F;
+    --serif:"Fraunces", Georgia, serif; --sans:"Inter", system-ui, sans-serif;
+    --radio:12px; --suave:cubic-bezier(.2,.7,.2,1);
   }
-  * { box-sizing: border-box; }
-  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--fondo); color:var(--texto); }
-  main { max-width:960px; margin:0 auto; padding:20px; }
-  section { background:var(--tarjeta); border:1px solid var(--borde); border-radius:10px; padding:18px; margin-bottom:16px; }
-  h1 { font-size:22px; } h2 { font-size:17px; margin:0 0 12px; }
-  input, textarea, select, button { font:inherit; color:inherit; background:var(--tarjeta); border:1px solid var(--borde); border-radius:6px; padding:8px; }
-  input[type=text], textarea { width:100%; margin-bottom:8px; }
-  button { cursor:pointer; background:var(--barra); border-color:var(--barra); color:#fff; }
-  button:disabled { opacity:.5; cursor:default; }
-  .suave { color:var(--suave); font-size:13px; }
-  #aviso { border:2px solid #eda100; border-radius:10px; padding:10px 14px; margin-bottom:16px; }
-  #mensaje { min-height:22px; margin:8px 0 0; font-weight:600; }
-  .fila { display:grid; grid-template-columns:24px 170px 1fr 48px; gap:10px; align-items:center; padding:6px 0; }
-  .pista { position:relative; height:14px; background:var(--pista); border-radius:0 4px 4px 0; }
-  .barra { height:100%; background:var(--barra); border-radius:0 4px 4px 0; }
-  .descartado .barra { background:var(--apagada); }
-  .umbral { position:absolute; top:-4px; bottom:-4px; border-left:2px dashed var(--texto); }
-  .num { text-align:right; font-variant-numeric:tabular-nums; }
-  .tabla { overflow-x:auto; }
-  table { border-collapse:collapse; width:100%; }
-  th, td { border-top:1px solid var(--borde); padding:10px; text-align:left; vertical-align:top; }
-  td { min-width:170px; } td .pista { margin:4px 0; height:10px; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { margin:0; background:var(--hueso); color:var(--tinta); font:15px/1.6 var(--sans); }
+  .columna { max-width:960px; margin:0 auto; padding:0 32px; }
+  h1, h2, h3 { font-family:var(--serif); font-weight:500; margin:0; line-height:1.2; }
+  h1 { font-size:22px; }
+  h2 { font-size:32px; letter-spacing:-.01em; }
+  h3 { font-size:23px; }
+  p { margin:0; }
+  .tenue { color:var(--tinta-2); }
+  :focus-visible { outline:2px solid var(--acento); outline-offset:3px; }
+
+  header.columna { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap;
+           padding-top:32px; padding-bottom:24px; border-bottom:1px solid var(--linea); }
+  #estado { color:var(--tinta-2); font-size:14px; }
+
+  #aviso { display:flex; gap:10px; align-items:flex-start; margin-top:20px; font-size:13px; color:var(--tinta-2); }
+  #aviso svg { flex:none; margin-top:3px; }
+  #aviso strong { color:var(--tinta); font-weight:600; }
+
+  main > section { padding-top:72px; }
+  .titulo-seccion { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:28px; }
+  .titulo-seccion p { margin-top:6px; }
+
+  /* Controles */
+  button { font:500 14px var(--sans); cursor:pointer; border-radius:999px; padding:11px 22px;
+           background:transparent; color:var(--tinta); border:1px solid var(--tinta);
+           transition:background-color .25s, color .25s, border-color .25s; }
+  button.principal { background:var(--acento); border-color:var(--acento); color:var(--blanco); }
+  button.principal:hover:not(:disabled) { background:#0A4642; }
+  button.enlace { border:0; padding:6px 0; border-radius:4px; color:var(--tinta-2);
+                  text-decoration:underline; text-underline-offset:4px; }
+  button.enlace:hover { color:var(--tinta); }
+  button:disabled { opacity:.4; cursor:default; }
+  .acciones { display:flex; gap:12px 20px; align-items:center; flex-wrap:wrap; }
+
+  form { background:var(--blanco); border:1px solid var(--linea); border-radius:var(--radio); padding:32px;
+         display:grid; grid-template-columns:1fr 1fr; gap:22px 24px; }
+  label { display:grid; gap:6px; font-size:13px; font-weight:500; }
+  label.ancho { grid-column:1 / -1; }
+  input, textarea { font:400 16px var(--sans); color:var(--tinta); background:var(--blanco); width:100%;
+                    border:0; border-bottom:1px solid #8B8F99; border-radius:0; padding:6px 0; resize:vertical; }
+  input:focus-visible, textarea:focus-visible { outline-offset:4px; }
+  form .acciones { grid-column:1 / -1; }
+
+  /* Rúbrica */
+  .criterio-peso { display:grid; grid-template-columns:minmax(0,1fr) 220px 52px; gap:8px 24px; align-items:center;
+                   padding:16px 0; border-top:1px solid var(--linea); }
+  .criterio-peso strong { font-weight:600; display:block; }
+  .criterio-peso span { display:block; }
+  .criterio-peso .valor { font:400 20px var(--serif); text-align:right; }
+
+  /* Barra delgada: se llena y se detiene en su lugar */
+  .barra { position:relative; height:4px; background:var(--linea); border-radius:4px; }
+  .barra i { position:absolute; inset:0 auto 0 0; background:var(--acento); border-radius:4px;
+             transform-origin:left; animation:llenar .5s var(--suave) both; }
+  .barra.neutra i { background:var(--tinta); }
+  .barra b { position:absolute; top:-4px; bottom:-4px; width:1px; background:var(--tinta); }
+  @keyframes llenar { from { transform:scaleX(0); } }
+
+  /* Progreso por etapas */
+  #progreso { margin:0 0 24px; }
+  #progreso .pista { height:2px; background:var(--linea); }
+  #progreso i { display:block; height:100%; width:0; background:var(--acento); transition:width .45s var(--suave); }
+  #progreso p { margin-top:10px; font-size:13px; color:var(--tinta-2); }
+  #mensaje { font-size:14px; margin-bottom:20px; }
+  #mensaje:empty { display:none; }
+  #mensaje.error { display:flex; gap:8px 20px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+                   border:1px solid var(--tinta); border-radius:var(--radio); padding:12px 20px; }
+
+  /* Expedientes */
+  .expediente { background:var(--blanco); border:1px solid var(--linea); border-radius:var(--radio);
+                padding:26px 30px 18px; margin-bottom:14px; transition:border-color .3s; }
+  .expediente.elegido { border-color:var(--acento); }
+  .cabeza { display:flex; justify-content:space-between; gap:24px; align-items:flex-start; }
+  .cabeza > div { min-width:0; }
+  .cabeza h3 { overflow-wrap:anywhere; }
+  .resumen { color:var(--tinta-2); margin-top:6px; max-width:64ch; }
+  .marca { font:600 11px var(--sans); letter-spacing:.08em; text-transform:uppercase; color:var(--acento); margin-bottom:6px; }
+  .fuera .marca { color:var(--alerta); }
+  .expediente.pendiente { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:18px 30px; }
+  .pendiente .marca { color:var(--tinta-2); margin:0; flex:none; }
+  .pendientes { margin-bottom:34px; }
+  .puntaje { font:400 58px/1 var(--serif); color:var(--acento); font-variant-numeric:tabular-nums; flex:none; }
+  .expediente .barra { margin:20px 0 10px; }
+  .pie { display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:44px; }
+  .detalle { display:flex; gap:8px; align-items:center; text-decoration:none !important; }
+  .detalle svg { transition:transform .25s var(--suave); }
+  .detalle[aria-expanded="true"] svg { transform:rotate(180deg); }
+  .elegir { display:flex; gap:8px; align-items:center; padding:8px 20px; }
+  .elegir svg { display:none; }
+  .elegir[aria-pressed="true"] { background:var(--acento); border-color:var(--acento); color:var(--blanco); }
+  .elegir[aria-pressed="true"] svg { display:block; }
+  .criterios { border-top:1px solid var(--linea); margin-top:10px; }
+  .criterios > div { display:grid; grid-template-columns:minmax(0,1fr) 56px; gap:2px 20px; padding:14px 0; }
+  .criterios > div + div { border-top:1px solid var(--linea); }
+  .criterios strong { font-weight:600; }
+  .criterios .valor { font:400 24px/1.2 var(--serif); text-align:right; grid-row:span 2; }
+
+  /* La regla del umbral */
+  .umbral { display:flex; align-items:center; gap:16px; margin:34px 0; font:500 13px var(--sans); }
+  .umbral::before, .umbral::after { content:""; height:1px; background:var(--tinta); flex:1;
+                                    transform-origin:left; animation:llenar .5s var(--suave) both; }
+  .umbral::before { flex:0 0 24px; }
+  .grupo > h3 { font-size:19px; margin:0 0 16px; }
+  .fuera .expediente { background:transparent; }
+  .fuera h3, .fuera .resumen { color:var(--tinta-2); }
+  .fuera .puntaje { color:var(--alerta); font-size:44px; }
+  .fuera .barra i { background:var(--alerta); }
+
+  .por-revisar { margin-top:48px; }
+  .por-revisar li { display:grid; grid-template-columns:220px minmax(0,1fr); gap:4px 24px;
+                    padding:14px 0; border-top:1px solid var(--linea); }
+  .por-revisar ul { list-style:none; margin:0; padding:0; }
+  .por-revisar li span { color:var(--tinta-2); overflow-wrap:anywhere; }
+
+  .vacio { border:1px dashed #C9C2B1; border-radius:var(--radio); padding:48px 32px; text-align:center; }
+  .vacio p { font:400 21px/1.4 var(--serif); margin:0 auto 22px; max-width:34ch; }
+  .vacio .enlace { display:block; margin:14px auto 0; font-size:13px; }
+
+  /* Comparativo: sin caja, integrado en la página */
+  .filtros { display:flex; flex-wrap:wrap; gap:4px 22px; margin-bottom:20px; }
+  .filtros button { border:0; border-bottom:2px solid transparent; border-radius:0; padding:6px 0; color:var(--tinta-2); }
+  .filtros button[aria-pressed="true"] { color:var(--tinta); border-bottom-color:var(--acento); }
+  #grafico svg { display:block; width:100%; overflow:visible; font-family:var(--sans); }
+  #grafico rect.valor { transform-box:fill-box; transform-origin:left; animation:llenar .5s var(--suave) both; }
+
+  /* Contador de cupos, siempre a la vista */
+  #cupo { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:2;
+          display:flex; align-items:center; gap:22px; white-space:nowrap;
+          background:var(--blanco); border:1px solid var(--tinta); border-radius:999px; padding:8px 8px 8px 26px;
+          transition:background-color .4s, color .4s, border-color .4s; }
+  #cupo strong { font:500 22px var(--serif); font-variant-numeric:tabular-nums; }
+  #cupo small { font-size:13px; margin-left:8px; }
+  #cupo.guardado { padding:14px 26px; }
+  #cupo { min-height:60px; }
+  #cupo.lleno { background:var(--acento); border-color:var(--acento); color:var(--blanco); }
+  #cupo.lleno button { background:var(--blanco); border-color:var(--blanco); color:var(--acento); }
+  footer { height:140px; }
+
+  @media (max-width:640px) {
+    .columna { padding:0 18px; }
+    main > section { padding-top:52px; }
+    h2 { font-size:27px; }
+    .por-revisar li { grid-template-columns:1fr; }
+    form { grid-template-columns:1fr; padding:22px; }
+    .criterio-peso { grid-template-columns:minmax(0,1fr) 48px; }
+    .criterio-peso .barra { grid-column:1 / -1; grid-row:2; }
+    .expediente { padding:20px 18px 14px; }
+    .expediente.pendiente { padding:16px 18px; }
+    /* El resumen usa todo el ancho; el puntaje queda en la esquina, junto al nombre. */
+    .cabeza { display:block; position:relative; }
+    .cabeza .puntaje { position:absolute; top:0; right:0; }
+    .cabeza h3 { padding-right:118px; }
+    h3 { font-size:20px; }
+    .puntaje { font-size:42px; }
+    .fuera .puntaje { font-size:34px; }
+    #cupo { gap:14px; padding-left:18px; }
+    #cupo:not(.guardado) small { display:none; }
+    #cupo button { padding:10px 16px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    *, *::before, *::after { animation:none !important; transition:none !important; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <h1>Selección de candidatos</h1>
-  <div id="aviso" hidden></div>
+<header class="columna">
+  <h1>La mesa del selector</h1>
+  <p id="estado">Sin vacante abierta</p>
+</header>
 
-  <section>
-    <h2>1. Crear vacante</h2>
+<main class="columna">
+  <div id="aviso" role="note" hidden>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><path d="M8 7.2v4M8 4.6v.4"/></svg>
+    <div id="avisoTexto"></div>
+  </div>
+
+  <section aria-labelledby="tituloVacante">
+    <div class="titulo-seccion">
+      <div><h2 id="tituloVacante">La vacante</h2><p class="tenue" id="subVacante">Describe el cargo y de ahí sale la rúbrica.</p></div>
+      <button class="enlace" id="otraVacante" type="button" hidden>Abrir otra vacante</button>
+    </div>
     <form id="formVacante">
-      <input type="text" id="titulo" placeholder="Título" required minlength="3" value="Analista de datos">
-      <textarea id="descripcion" rows="3" placeholder="Descripción" required minlength="20">Buscamos analista de datos con Python, SQL, Power BI y estadística. Debe tener buena comunicación y trabajo en equipo.</textarea>
-      <label>Cupos <input type="number" id="cupos" min="1" max="100" value="2" required></label>
-      <label>Umbral <input type="number" id="umbral" min="0" max="100" value="60" required></label>
-      <button id="crear">Crear vacante</button>
+      <label class="ancho">Cargo<input id="titulo" required minlength="3" value="Analista de datos"></label>
+      <label class="ancho">Qué buscas<textarea id="descripcion" rows="3" required minlength="20">Buscamos analista de datos con Python, SQL, Power BI y estadística. Debe tener buena comunicación y trabajo en equipo.</textarea></label>
+      <label>Cupos<input type="number" id="cupos" min="1" max="100" value="2" required></label>
+      <label>Umbral para continuar (0 a 100)<input type="number" id="umbral" min="0" max="100" value="60" required></label>
+      <div class="acciones">
+        <button class="principal" id="crear">Guardar vacante</button>
+        <button class="enlace" id="cancelar" type="button" hidden>Cancelar</button>
+        <span id="errorVacante" role="alert"></span>
+      </div>
     </form>
+    <div id="rubrica"></div>
   </section>
 
-  <section>
-    <h2>2. Rúbrica y aplicantes</h2>
-    <div id="rubrica" class="suave">Primero crea una vacante.</div>
-    <button id="sincronizar" disabled>Sincronizar correo</button>
-    <button id="cargar" disabled>Cargar 5 aplicantes de prueba</button>
-    <button id="evaluar" disabled>Evaluar pendientes</button>
+  <section id="seccionExpedientes" aria-labelledby="tituloExpedientes" hidden>
+    <div class="titulo-seccion">
+      <div><h2 id="tituloExpedientes">Expedientes</h2><p class="tenue" id="conteo"></p></div>
+      <div class="acciones" id="barraAcciones">
+        <button class="enlace" id="demo" type="button">Cargar candidatos de prueba</button>
+        <button id="sincronizar" type="button">Sincronizar correo</button>
+        <button class="principal" id="evaluar" type="button"></button>
+      </div>
+    </div>
+    <div id="progreso" role="status" hidden><div class="pista"><i></i></div><p></p></div>
     <p id="mensaje" role="status"></p>
+    <div id="lista"></div>
   </section>
 
-  <section>
-    <h2>3. Ranking y selección</h2>
-    <p class="suave" id="leyenda"></p>
-    <div id="ranking"></div>
-    <button id="confirmar" disabled>Confirmar selección</button>
-  </section>
-
-  <section>
-    <h2>4. Comparativo por criterio</h2>
-    <div class="tabla" id="comparativo"></div>
-  </section>
-
-  <section id="otrosBloque" hidden>
-    <h2>No evaluados</h2>
-    <ul id="otros"></ul>
+  <section id="seccionComparativo" aria-labelledby="tituloComparativo" hidden>
+    <div class="titulo-seccion"><div><h2 id="tituloComparativo">Lado a lado</h2><p class="tenue" id="leyenda"></p></div></div>
+    <div class="filtros" id="filtros" role="group" aria-label="Qué comparar"></div>
+    <div id="grafico"></div>
   </section>
 </main>
+<footer></footer>
+
+<div id="cupo" hidden>
+  <span aria-live="polite"><strong id="cuenta"></strong><small id="notaCupo"></small></span>
+  <button class="principal" id="confirmar" type="button">Guardar selección</button>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
-let vacante = null, aplicantes = [], marcados = new Set();
+const quieto = matchMedia("(prefers-reduced-motion: reduce)");
+let vacante = null, aplicantes = [], marcados = new Set(), abiertos = new Set(), vista = -1; // -1 = puntaje final
+let evaluando = false, ultimaFirma = "", reglaUmbral = null;
+const tarjetas = new Map();   // id -> { firma, nodo }: lo que no cambia no se vuelve a crear
+const dibujados = new Set();  // barras del comparativo que ya se animaron
 
-// Todo el texto entra con textContent: los nombres y evidencias vienen de correos externos.
+// Todo el texto entra con textContent: nombres y evidencias vienen de correos externos.
 function el(etiqueta, props = {}, ...hijos) {
   const nodo = Object.assign(document.createElement(etiqueta), props);
   nodo.append(...hijos);
   return nodo;
 }
+function svg(etiqueta, atributos = {}, ...hijos) {
+  const nodo = document.createElementNS("http://www.w3.org/2000/svg", etiqueta);
+  for (const [k, v] of Object.entries(atributos)) nodo.setAttribute(k, v);
+  nodo.append(...hijos);
+  return nodo;
+}
+const trazo = d => svg("svg", { width: 14, height: 14, viewBox: "0 0 14 14", fill: "none", stroke: "currentColor",
+  "stroke-width": 1.6, "aria-hidden": "true" }, svg("path", { d }));
+const cifra = n => n.toLocaleString("es-CO", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+const pausa = ms => new Promise(r => setTimeout(r, quieto.matches ? 0 : ms));
 
 async function api(ruta, cuerpo, metodo = cuerpo ? "POST" : "GET") {
   const r = await fetch(ruta, { method: metodo,
     headers: cuerpo ? { "Content-Type": "application/json" } : {}, body: cuerpo && JSON.stringify(cuerpo) });
   const datos = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "Error " + r.status);
+  if (!r.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "No se pudo completar (error " + r.status + ").");
   return datos;
 }
 
-const decir = texto => $("mensaje").textContent = texto;
+// El asunto del correo suele venir en MAYÚSCULAS: solo en ese caso se ajusta para leerlo.
+const presentar = lista => lista.map(a => a.nombre !== a.nombre.toUpperCase() ? a : { ...a,
+  nombre: a.nombre.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, antes, letra) => antes + letra.toUpperCase()) });
 
-function barra(puntaje, conUmbral) {
-  const pista = el("div", { className: "pista", title: `${puntaje} de 100` }, el("div", { className: "barra" }));
-  pista.firstChild.style.width = puntaje + "%";
-  if (conUmbral) {
-    const linea = el("div", { className: "umbral", title: "Umbral " + vacante.umbral });
-    linea.style.left = vacante.umbral + "%";
-    pista.append(linea);
+/* ---------- Vacante ---------- */
+function barra(valor, clase = "", umbral) {
+  const b = el("div", { className: "barra " + clase }, el("i"));
+  b.firstChild.style.width = valor + "%";
+  if (umbral !== undefined) {
+    const marca = el("b", { title: "Umbral " + umbral });
+    marca.style.left = umbral + "%";
+    b.append(marca);
   }
-  return pista;
+  b.setAttribute("aria-hidden", "true");
+  return b;
 }
 
-function pintar() {
-  const conPuntaje = aplicantes.filter(a => a.puntaje !== null);
-  const sinPuntaje = aplicantes.filter(a => a.puntaje === null);
-
-  $("ranking").replaceChildren(...conPuntaje.map(a => {
-    const casilla = el("input", { type: "checkbox", checked: marcados.has(a.id),
-      disabled: a.estado !== "evaluado" || (!marcados.has(a.id) && marcados.size >= vacante.cupos) });
-    casilla.setAttribute("aria-label", "Seleccionar " + a.nombre);
-    casilla.onchange = () => { casilla.checked ? marcados.add(a.id) : marcados.delete(a.id); pintar(); };
-    const etiqueta = a.estado === "descartado" ? "Descartado" : a.seleccionado ? "✔ Seleccionado" : "";
-    return el("div", { className: "fila " + a.estado }, casilla,
-      el("div", {}, a.nombre, el("div", { className: "suave" }, etiqueta)),
-      barra(a.puntaje, true), el("div", { className: "num" }, a.puntaje.toFixed(1)));
-  }));
-  if (!conPuntaje.length) $("ranking").append(el("p", { className: "suave" }, "Aún no hay aplicantes evaluados."));
-
-  $("confirmar").disabled = !conPuntaje.some(a => a.estado === "evaluado");
-  $("confirmar").textContent = `Confirmar selección (${marcados.size}/${vacante ? vacante.cupos : 0} cupos)`;
-
-  const encabezado = el("tr", {}, el("th", {}, "Criterio"),
-    ...conPuntaje.map(a => el("th", {}, a.nombre + (a.estado === "descartado" ? " (descartado)" : ""))));
-  const filas = (vacante ? vacante.rubrica : []).map((c, i) => el("tr", {},
-    el("th", { title: c.descripcion }, c.nombre, el("div", { className: "suave" }, `Peso ${c.peso} %`)),
-    ...conPuntaje.map(a => el("td", { className: a.estado },
-      el("strong", {}, String(a.criterios[i].puntaje)), barra(a.criterios[i].puntaje),
-      el("div", { className: "suave" }, a.criterios[i].evidencia)))));
-  $("comparativo").replaceChildren(conPuntaje.length ? el("table", {}, encabezado, ...filas) : "");
-
-  $("otrosBloque").hidden = !sinPuntaje.length;
-  $("otros").replaceChildren(...sinPuntaje.map(a => el("li", {}, el("strong", {}, a.nombre), a.estado === "revision_manual"
-    ? `: Requiere revisión manual. ${a.motivo}` : `: ${a.motivo || a.estado}`)));
+function pintarVacante(editando = !vacante) {
+  $("formVacante").hidden = !editando;
+  $("rubrica").hidden = editando;
+  $("otraVacante").hidden = editando;
+  $("cancelar").hidden = !(editando && vacante);
+  $("seccionExpedientes").hidden = !vacante;
+  $("estado").textContent = vacante
+    ? `${vacante.titulo} · ${plural(vacante.cupos, "cupo", "cupos")} · umbral ${vacante.umbral}` : "Sin vacante abierta";
+  $("subVacante").textContent = editando
+    ? (vacante ? "La nueva vacante reemplaza a la actual en la mesa." : "Describe el cargo y de ahí sale la rúbrica.")
+    : "Con esto se mide a cada persona.";
+  if (vacante) $("rubrica").replaceChildren(...vacante.rubrica.map(c => el("div", { className: "criterio-peso" },
+    el("div", {}, el("strong", {}, c.nombre), el("span", { className: "tenue" }, c.descripcion)),
+    barra(c.peso, "neutra"), el("div", { className: "valor" }, c.peso + " %"))));
 }
 
-function pintarVacante() {
-  $("sincronizar").disabled = $("cargar").disabled = $("evaluar").disabled = !vacante;
+/* ---------- Expedientes ---------- */
+function resumen(a) {
+  const orden = [...a.criterios].sort((x, y) => y.puntaje - x.puntaje);
+  const alto = orden[0], bajo = orden[orden.length - 1];
+  if (a.estado === "descartado")
+    return `A ${cifra(vacante.umbral - a.puntaje)} puntos del umbral. Lo más débil: ${bajo.nombre.toLowerCase()}.`;
+  return `Destaca en ${alto.nombre.toLowerCase()}; conviene revisar ${bajo.nombre.toLowerCase()}.`;
+}
+
+function expediente(a) {
+  const detalle = el("div", { className: "criterios", id: "criterios-" + a.id, hidden: !abiertos.has(a.id) },
+    ...a.criterios.map(c => el("div", {},
+      el("strong", {}, `${c.nombre} · ${c.peso} %`), el("div", { className: "valor" }, String(c.puntaje)),
+      el("p", { className: "tenue" }, c.evidencia))));
+
+  const ver = el("button", { type: "button", className: "enlace detalle" },
+    el("span", {}, "Criterios y evidencia"), trazo("M3 5l4 4 4-4"));
+  ver.setAttribute("aria-expanded", abiertos.has(a.id));
+  ver.setAttribute("aria-controls", detalle.id);
+  ver.onclick = () => {
+    abiertos.has(a.id) ? abiertos.delete(a.id) : abiertos.add(a.id);
+    detalle.hidden = !abiertos.has(a.id);
+    ver.setAttribute("aria-expanded", !detalle.hidden);
+    if (!detalle.hidden && !quieto.matches)
+      detalle.animate([{ opacity: 0, transform: "translateY(-6px)" }, { opacity: 1, transform: "none" }], 250);
+  };
+
+  const pie = el("div", { className: "pie" }, ver);
+  if (a.estado === "evaluado") {
+    const elegir = el("button", { type: "button", className: "elegir" }, trazo("M2.5 7.5l3 3 6-7"), el("span"));
+    elegir.dataset.elegir = a.id;
+    elegir.onclick = () => { marcados.has(a.id) ? marcados.delete(a.id) : marcados.add(a.id); pintarCupo(); };
+    pie.append(elegir);
+  }
+
+  const nodo = el("article", { className: "expediente" },
+    el("div", { className: "cabeza" },
+      el("div", {}, el("p", { className: "marca" }, a.estado === "descartado" ? "No continúa" : "Continúa"),
+        el("h3", {}, a.nombre), el("p", { className: "resumen" }, resumen(a))),
+      el("div", { className: "puntaje" }, cifra(a.puntaje))),
+    barra(a.puntaje, "", vacante.umbral), pie, detalle);
+  nodo.dataset.id = a.id;
+  return nodo;
+}
+
+function contar(nodo, final, espera) {
+  if (quieto.matches) return;
+  nodo.textContent = cifra(0);
+  let inicio;
+  const paso = t => {
+    inicio ??= t + espera;
+    const avance = Math.min(Math.max((t - inicio) / 500, 0), 1);
+    nodo.textContent = cifra(final * (1 - (1 - avance) ** 3));
+    if (avance < 1) requestAnimationFrame(paso);
+  };
+  requestAnimationFrame(paso);
+  setTimeout(() => nodo.textContent = cifra(final), espera + 700); // por si la pestaña está oculta
+}
+
+function pendiente(a) {
+  const nodo = el("article", { className: "expediente pendiente" }, el("h3", {}, a.nombre),
+    el("p", { className: "marca" }, evaluando ? "En evaluación" : "Sin evaluar"));
+  nodo.dataset.id = a.id;
+  return nodo;
+}
+
+function tarjeta(a) {
+  const firma = JSON.stringify([a.nombre, a.estado, a.puntaje, a.criterios, vacante.umbral, evaluando && a.estado === "pendiente"]);
+  let guardada = tarjetas.get(a.id);
+  if (guardada?.firma !== firma) {
+    guardada = { firma, nodo: a.estado === "pendiente" ? pendiente(a) : expediente(a) };
+    tarjetas.set(a.id, guardada);
+  }
+  return guardada.nodo;
+}
+
+// Dónde estaba cada tarjeta, y con qué puntaje, antes de redibujar.
+let aplicantesPrevios = new Map();
+const posiciones = () => new Map([...$("lista").querySelectorAll(".expediente")].map(n => [n.dataset.id, {
+  top: n.getBoundingClientRect().top + scrollY,
+  puntaje: aplicantesPrevios.get(Number(n.dataset.id)),
+  fuera: !!n.closest(".fuera") }]));
+
+// Entran escalonadas; al cambiar el puntaje cuentan y se deslizan a su nuevo lugar.
+function animarLista(antes) {
+  const suave = "cubic-bezier(.2,.7,.2,1)";
+  let nuevos = 0;
+  for (const nodo of $("lista").querySelectorAll(".expediente")) {
+    const previo = antes.get(nodo.dataset.id);
+    const a = aplicantes.find(x => x.id === Number(nodo.dataset.id));
+    if (previo) nodo.querySelectorAll(".barra i").forEach(i => { if (previo.puntaje === a.puntaje) i.style.animation = "none"; });
+    if (quieto.matches) continue;
+    const espera = previo ? 0 : Math.min(nuevos++, 6) * 80;
+    if (a.puntaje !== null && previo?.puntaje !== a.puntaje) contar(nodo.querySelector(".puntaje"), a.puntaje, espera);
+    if (!previo) {
+      nodo.animate([{ opacity: 0, transform: "translateY(16px)" }, { opacity: 1, transform: "none" }],
+        { duration: 400, delay: espera, fill: "backwards", easing: suave });
+      continue;
+    }
+    const salto = previo.top - (nodo.getBoundingClientRect().top + scrollY);
+    const baja = !previo.fuera && nodo.closest(".fuera"); // pasa a "No continúan": se atenúa mientras se desliza
+    if (salto || baja) nodo.animate([
+      { transform: `translateY(${salto}px)`, ...(baja && { backgroundColor: "#FFFFFF" }) },
+      { transform: "none", ...(baja && { backgroundColor: "rgba(255,255,255,0)" }) }],
+      { duration: 500, easing: suave });
+  }
+}
+
+function vacio(frase, boton, tarea) {
+  const accion = el("button", { type: "button", className: "principal" }, boton);
+  accion.onclick = tarea;
+  return el("div", { className: "vacio" }, el("p", {}, frase), accion);
+}
+
+function pintarLista() {
+  const antes = posiciones();
+  const foco = document.activeElement;
+  const pasan = aplicantes.filter(a => a.estado === "evaluado");
+  const fuera = aplicantes.filter(a => a.estado === "descartado");
+  const pendientes = aplicantes.filter(a => a.estado === "pendiente");
+  const revisar = aplicantes.filter(a => a.estado === "revision_manual" || a.estado === "error");
+  const bloques = [];
+
+  $("barraAcciones").hidden = !aplicantes.length;
+  $("evaluar").hidden = !pendientes.length && !evaluando;
+  $("evaluar").textContent = evaluando ? "Evaluando…" : `Evaluar ${plural(pendientes.length, "expediente", "expedientes")}`;
+  $("conteo").textContent = aplicantes.length
+    ? [plural(aplicantes.length, "persona", "personas") + " en la mesa",
+       pendientes.length && `${pendientes.length} sin evaluar`].filter(Boolean).join(" · ")
+    : "";
+
+  if (!aplicantes.length) {
+    const v = vacio("Aún no hay expedientes. Trae los correos de quienes aplicaron.", "Sincronizar correo", sincronizar);
+    const respaldo = el("button", { type: "button", className: "enlace" }, "o usa candidatos de prueba");
+    respaldo.onclick = cargarDemo;
+    v.append(respaldo);
+    bloques.push(v);
+  }
+  if (pendientes.length) bloques.push(el("div", { className: "grupo pendientes" }, ...pendientes.map(tarjeta)));
+
+  if (pasan.length || fuera.length) {
+    if (reglaUmbral?.dataset.umbral !== String(vacante.umbral)) {
+      reglaUmbral = el("div", { className: "umbral" }, `Umbral ${vacante.umbral}`);
+      reglaUmbral.dataset.umbral = vacante.umbral;
+    }
+    bloques.push(el("div", { className: "grupo" }, ...(pasan.length ? pasan.map(tarjeta)
+      : [el("p", { className: "tenue" }, pendientes.length ? "Todavía nadie supera el umbral." : "Nadie alcanza el umbral. Revisa los expedientes de abajo antes de decidir.")])));
+    bloques.push(reglaUmbral);
+    if (fuera.length) bloques.push(el("div", { className: "grupo fuera" }, el("h3", {}, "No continúan"), ...fuera.map(tarjeta)));
+  }
+
+  if (revisar.length) bloques.push(el("div", { className: "grupo por-revisar" }, el("h3", {}, "Por revisar a mano"),
+    el("ul", {}, ...revisar.map(a => el("li", {}, el("strong", {}, a.nombre),
+      el("span", {}, (a.estado === "error" ? "Error al evaluar. " : "") + a.motivo))))));
+
+  $("lista").replaceChildren(...bloques);
+  if (foco?.isConnected && $("lista").contains(foco)) foco.focus({ preventScroll: true });
+  animarLista(antes);
+  aplicantesPrevios = new Map(aplicantes.map(a => [a.id, a.puntaje]));
+  pintarCupo();
+  pintarComparativo();
+}
+
+/* ---------- Cupos ---------- */
+function pintarCupo() {
+  const elegibles = aplicantes.filter(a => a.estado === "evaluado");
+  const lleno = vacante && marcados.size >= vacante.cupos;
+  $("cupo").hidden = !elegibles.length;
   if (!vacante) return;
-  $("rubrica").replaceChildren(el("p", {}, `Vacante activa: ${vacante.titulo} (${vacante.cupos} cupos, umbral ${vacante.umbral})`),
-    el("ul", {}, ...vacante.rubrica.map(c => el("li", {}, el("strong", {}, `${c.nombre} (${c.peso} %)`), ": " + c.descripcion))));
-  $("leyenda").textContent = `Puntaje final ponderado (0 a 100). Línea punteada: umbral ${vacante.umbral}. En gris: descartados.`;
-}
-
-async function cargarRanking() {
-  aplicantes = vacante ? await api("/ranking") : [];
-  marcados = new Set(aplicantes.filter(a => a.seleccionado).map(a => a.id));
-  pintarVacante();
-  pintar();
-}
-
-// Desactiva el botón mientras corre la acción y muestra cualquier error.
-async function accion(boton, texto, tarea) {
-  $(boton).disabled = true;
-  decir(texto);
-  try { decir(await tarea()); } catch (err) { decir(err.message); }
-  $(boton).disabled = false;
-}
-
-$("formVacante").onsubmit = e => {
-  e.preventDefault();
-  accion("crear", "Creando la vacante y su rúbrica…", async () => {
-    vacante = await api("/vacantes", { titulo: $("titulo").value, descripcion: $("descripcion").value,
-      cupos: Number($("cupos").value), umbral: Number($("umbral").value) });
-    await cargarRanking();
-    return "Vacante creada.";
+  document.querySelectorAll("[data-elegir]").forEach(b => {
+    const activo = marcados.has(Number(b.dataset.elegir));
+    b.setAttribute("aria-pressed", activo);
+    b.disabled = !activo && lleno;
+    b.title = b.disabled ? "Los cupos están completos: quita a alguien para cambiar." : "";
+    b.lastChild.textContent = activo ? "Elegido" : "Elegir";
+    b.closest(".expediente").classList.toggle("elegido", activo);
   });
-};
+  const guardados = elegibles.filter(a => a.seleccionado).map(a => a.id);
+  const sinCambios = guardados.length === marcados.size && guardados.every(id => marcados.has(id));
+  $("cuenta").textContent = `${marcados.size} de ${vacante.cupos}`;
+  $("notaCupo").textContent = sinCambios && marcados.size ? "selección guardada" : lleno ? "cupos completos" : "cupos elegidos";
+  $("cupo").classList.toggle("lleno", lleno);
+  $("confirmar").disabled = sinCambios;
+  $("confirmar").hidden = sinCambios && marcados.size > 0;
+  $("cupo").classList.toggle("guardado", $("confirmar").hidden);
+}
 
-$("sincronizar").onclick = () => accion("sincronizar", "Leyendo el correo…", async () => {
-  const r = await api("/correos/sincronizar", null, "POST");
+/* ---------- Comparativo en SVG ---------- */
+function pintarComparativo() {
+  const personas = aplicantes.filter(a => a.puntaje !== null);
+  $("seccionComparativo").hidden = personas.length < 2;
+  if (personas.length < 2) return;
+
+  const opciones = ["Puntaje final", ...vacante.rubrica.map(c => c.nombre)];
+  const enfocado = [...$("filtros").children].indexOf(document.activeElement);
+  $("filtros").replaceChildren(...opciones.map((nombre, i) => {
+    const b = el("button", { type: "button" }, nombre);
+    b.setAttribute("aria-pressed", vista === i - 1);
+    b.onclick = () => { vista = i - 1; dibujados.clear(); pintarComparativo(); };
+    return b;
+  }));
+  if (enfocado >= 0) $("filtros").children[enfocado].focus({ preventScroll: true });
+  $("leyenda").textContent = vista < 0
+    ? `La línea vertical es el umbral (${vacante.umbral}).`
+    : "Puntaje de un solo criterio. El umbral solo aplica al puntaje final.";
+
+  const valor = a => vista < 0 ? a.puntaje : a.criterios[vista].puntaje;
+  const orden = [...personas].sort((x, y) => valor(y) - valor(x));
+  const ancho = $("grafico").clientWidth || 800;
+  const angosto = ancho < 520;
+  const izq = angosto ? 0 : 180, der = 52, alto = angosto ? 46 : 36, arriba = 20;
+  const x = v => izq + (ancho - izq - der) * v / 100;
+  const total = arriba + orden.length * alto;
+
+  const lienzo = svg("svg", { viewBox: `0 0 ${ancho} ${total}`, height: total, role: "img",
+    "aria-label": `${opciones[vista + 1]}: ` + orden.map(a => `${a.nombre} ${valor(a)}`).join(", ") });
+  orden.forEach((a, i) => {
+    const y = arriba + i * alto + (angosto ? 30 : 16);
+    const color = a.estado === "descartado" ? "var(--alerta)" : "var(--acento)";
+    const texto = vista < 0 ? cifra(a.puntaje) : String(valor(a));
+    lienzo.append(svg("g", {},
+      svg("title", {}, `${a.nombre}: ${texto}${a.estado === "descartado" ? " (no continúa)" : ""}`),
+      svg("text", { x: 0, y: angosto ? y - 11 : y + 5, "font-size": 13, fill: "var(--tinta)" },
+        !angosto && a.nombre.length > 24 ? a.nombre.slice(0, 23) + "…" : a.nombre),
+      svg("rect", { x: izq, y: y - 1, width: x(100) - izq, height: 4, rx: 2, fill: "var(--linea)" }),
+      svg("rect", { class: dibujados.has(a.id) ? "" : "valor", x: izq, y: y - 1, width: x(valor(a)) - izq, height: 4, rx: 2, fill: color }),
+      svg("text", { x: ancho, y: y + 6, "text-anchor": "end", "font-size": 17, fill: "var(--tinta)",
+        style: "font-family:var(--serif)" }, texto)));
+  });
+  if (vista < 0) lienzo.append(
+    svg("line", { x1: x(vacante.umbral), x2: x(vacante.umbral), y1: 14, y2: total, stroke: "var(--tinta)", "stroke-width": 1 }),
+    svg("text", { x: x(vacante.umbral), y: 10, "text-anchor": "middle", "font-size": 12, fill: "var(--tinta)" }, String(vacante.umbral)));
+  orden.forEach(a => dibujados.add(a.id));
+  $("grafico").replaceChildren(lienzo);
+}
+let anchoPrevio = innerWidth;
+addEventListener("resize", () => { if (innerWidth !== anchoPrevio) { anchoPrevio = innerWidth; pintarComparativo(); } });
+
+/* ---------- Acciones ---------- */
+const mismos = (conjunto, ids) => conjunto.size === ids.length && ids.every(id => conjunto.has(id));
+const guardados = lista => lista.filter(a => a.seleccionado).map(a => a.id);
+
+// Trae el ranking sin borrar lo que la persona marcó y aún no guardó. Sin `forzar`, solo redibuja si cambió.
+async function cargarRanking(forzar = true) {
+  const lista = presentar(vacante ? await api("/ranking") : []);
+  const firma = JSON.stringify(lista);
+  if (!forzar && firma === ultimaFirma) return;
+  ultimaFirma = firma;
+  const sinTocar = mismos(marcados, guardados(aplicantes));
+  aplicantes = lista;
+  const elegibles = new Set(lista.filter(a => a.estado === "evaluado").map(a => a.id));
+  marcados = new Set(sinTocar ? guardados(lista) : [...marcados].filter(id => elegibles.has(id)));
+  pintarLista();
+}
+
+function mostrarEtapa(texto, avance) {
+  $("progreso").hidden = false;
+  $("progreso").querySelector("p").textContent = texto;
+  $("progreso").querySelector("i").style.width = avance + "%";
+}
+const esperar = ms => new Promise(r => setTimeout(r, ms)); // siempre espera, también sin animaciones
+
+function fallo(texto, reintentar) {
+  const boton = el("button", { type: "button" }, "Reintentar");
+  boton.onclick = reintentar;
+  $("mensaje").className = "error";
+  $("mensaje").replaceChildren(el("span", {}, texto), boton);
+}
+
+let ocupado = false;
+async function trabajar(tarea, reintentar) {
+  if (ocupado) return;
+  ocupado = true;
+  $("mensaje").className = "";
+  $("mensaje").textContent = "";
+  const botones = () => [$("otraVacante"), ...$("seccionExpedientes").querySelectorAll(".acciones button, .vacio button")];
+  botones().forEach(b => b.disabled = true);
+  try { $("mensaje").textContent = await tarea() || ""; }
+  catch (err) { fallo(err.message === "Failed to fetch" ? "No hay conexión con el servidor." : err.message, reintentar); }
+  botones().forEach(b => b.disabled = false);
+  $("progreso").hidden = true;
+  $("progreso").querySelector("i").style.width = 0;
+  ocupado = false;
+}
+
+const sincronizar = () => trabajar(async () => {
+  mostrarEtapa("Leyendo documentos", 70);
+  const [r] = await Promise.all([api("/correos/sincronizar", null, "POST"), pausa(450)]);
   await cargarRanking();
   const manual = r.nuevos.filter(a => a.estado === "revision_manual").length;
-  return `${r.nuevos.length} aplicantes nuevos (${manual} requieren revisión manual); ${r.ya_procesados} correos ya procesados.`;
-});
+  if (!r.nuevos.length) return "No hay correos nuevos de aplicantes.";
+  return plural(r.nuevos.length, "expediente nuevo", "expedientes nuevos") +
+    (manual ? `; ${manual} por revisar a mano.` : ".");
+}, () => sincronizar());
 
-$("cargar").onclick = () => accion("cargar", "Cargando…", async () => {
-  const r = await api("/aplicantes/demo", null, "POST");
+const cargarDemo = () => trabajar(async () => {
+  await api("/aplicantes/demo", null, "POST");
   await cargarRanking();
-  return `${r.aplicantes} aplicantes en la vacante.`;
-});
+}, () => cargarDemo());
 
-$("evaluar").onclick = () => accion("evaluar", "Evaluando…", async () => {
-  const r = await api("/evaluar", null, "POST");
-  await cargarRanking();
-  return `${r.evaluados_ahora} aplicantes evaluados ahora.`;
-});
+const evaluar = () => trabajar(async () => {
+  const ids = new Set(aplicantes.filter(a => a.estado === "pendiente").map(a => a.id));
+  evaluando = true;
+  pintarLista();
+  try {
+    let terminado = false, error = null;
+    mostrarEtapa("Leyendo documentos", 8);
+    const peticion = api("/evaluar", null, "POST").catch(e => { error = e; }).finally(() => { terminado = true; });
+    await pausa(450);
+    mostrarEtapa("Comparando con la vacante", 15);
+    await Promise.race([peticion, esperar(1000)]);
+    while (!terminado) {
+      await cargarRanking(false).catch(() => {}); // si una consulta falla, la siguiente lo intenta
+      const listos = aplicantes.filter(a => ids.has(a.id) && a.estado !== "pendiente").length;
+      mostrarEtapa(`Comparando con la vacante · ${listos} de ${ids.size}`, 15 + 70 * listos / (ids.size || 1));
+      await Promise.race([peticion, esperar(1000)]);
+    }
+    if (error) throw error;
+    mostrarEtapa("Calculando puntaje", 100);
+    await pausa(450);
+  } finally {
+    evaluando = false;
+    await cargarRanking().catch(() => {});
+  }
+}, () => evaluar());
+
+$("sincronizar").onclick = sincronizar;
+$("demo").onclick = cargarDemo;
+$("evaluar").onclick = evaluar;
+$("otraVacante").onclick = () => { pintarVacante(true); $("titulo").focus(); };
+$("cancelar").onclick = () => pintarVacante(false);
+
+$("formVacante").onsubmit = async e => {
+  e.preventDefault();
+  $("crear").disabled = true;
+  $("errorVacante").textContent = "Armando la rúbrica…";
+  try {
+    vacante = await api("/vacantes", { titulo: $("titulo").value, descripcion: $("descripcion").value,
+      cupos: Number($("cupos").value), umbral: Number($("umbral").value) });
+    abiertos.clear();
+    tarjetas.clear();
+    dibujados.clear();
+    marcados.clear();
+    aplicantes = [];
+    vista = -1;
+    $("lista").replaceChildren();
+    $("mensaje").textContent = "";
+    pintarVacante(false);
+    if (!quieto.matches) [...$("rubrica").children].forEach((fila, i) => fila.animate(
+      [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }],
+      { duration: 350, delay: i * 70, fill: "backwards" }));
+    await cargarRanking();
+    $("errorVacante").textContent = "";
+  } catch (err) { $("errorVacante").textContent = err.message; }
+  $("crear").disabled = false;
+};
 
 $("confirmar").onclick = async () => {
+  $("confirmar").disabled = true;
   try {
-    aplicantes = await api("/seleccion", { aplicante_ids: [...marcados] });
-    pintar();
-    decir(`Selección guardada: ${marcados.size} candidato(s).`);
-  } catch (err) { decir(err.message); }
+    aplicantes = presentar(await api("/seleccion", { aplicante_ids: [...marcados] }));
+    pintarCupo();
+  } catch (err) { $("mensaje").textContent = err.message; $("confirmar").disabled = false; }
 };
 
 (async () => {
   const config = await api("/config");
   const avisos = [
-    config.modo_simulado && "MODO SIMULADO: no hay ANTHROPIC_API_KEY. La rúbrica y los puntajes son de ejemplo y no sirven para decidir sobre personas.",
-    config.correo_simulado && "CORREO SIMULADO: no hay credenciales de Gmail. «Sincronizar correo» lee correos ficticios de datos_demo."
+    config.modo_simulado && ["Puntajes simulados.", " La rúbrica y las notas son de ejemplo; no sirven para decidir sobre personas."],
+    config.correo_simulado && ["Correo simulado.", " Sincronizar lee correos ficticios."]
   ].filter(Boolean);
   $("aviso").hidden = !avisos.length;
-  $("aviso").replaceChildren(...avisos.map(t => el("div", {}, t)));
+  $("avisoTexto").replaceChildren(...avisos.map(([titulo, texto]) => el("p", {}, el("strong", {}, titulo), texto)));
   try { vacante = await api("/vacantes/activa"); } catch { vacante = null; }
+  pintarVacante();
   await cargarRanking();
-})().catch(err => decir(err.message));
+})().catch(err => { $("estado").textContent = err.message; });
 </script>
 </body>
 </html>

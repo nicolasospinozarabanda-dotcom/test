@@ -12,7 +12,7 @@ FLUJO (la vacante va primero):
 
 DECISIONES YA TOMADAS:
 - Backend: Python + FastAPI. Frontend: una sola página (HTML, CSS y JS) servida por el mismo backend. Sin frameworks pesados.
-- Datos EN MEMORIA, pero TODO el acceso a datos pasa por un único archivo repositorio.py (crear_vacante, guardar_aplicante, actualizar_puntaje, listar_ranking, seleccionar). Ningún otro archivo toca los datos directamente. Así migrar a Postgres después es reescribir solo ese archivo.
+- Datos en Postgres de Railway (DATABASE_URL); en local, SQLite. TODO el acceso a datos pasa por un único archivo repositorio.py (crear_vacante, guardar_aplicante, actualizar_puntaje, listar_ranking, seleccionar). Ningún otro archivo toca los datos directamente. Así cambiar de base de datos es reescribir solo ese archivo.
 - LLM: API de Anthropic, modelo claude-sonnet-5-5. Una llamada por aplicante (es un LLM con flujo fijo, no un agente).
 - El LLM devuelve JSON con subpuntaje (0 a 100) y evidencia breve por criterio. El CÓDIGO calcula el puntaje final ponderado, no el LLM.
 - Prompt caching: la vacante y la rúbrica van fijas al inicio del prompt (con cache_control) y los documentos del aplicante al final.

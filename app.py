@@ -39,7 +39,8 @@ def portal():
 
 @app.get("/config")
 def config():
-    return {"modo_simulado": scoring.modo_simulado(), "correo_simulado": correo.modo_simulado()}
+    return {"modo_simulado": scoring.modo_simulado(), "correo_simulado": correo.modo_simulado(),
+            "base_de_datos": repositorio.motor()}
 
 
 @app.post("/vacantes", status_code=201)

@@ -39,7 +39,7 @@ def guardar_aplicante(vacante_id, clave, nombre, documentos):
             "clave": clave,
             "nombre": nombre,
             "documentos": dict(documentos),
-            "estado": "pendiente",  # pendiente | evaluado | descartado | error
+            "estado": "pendiente",  # pendiente | evaluado | descartado | error | revision_manual
             "puntaje": None,
             "criterios": None,
             "motivo": None,

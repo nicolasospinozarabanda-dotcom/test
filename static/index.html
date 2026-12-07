@@ -54,6 +54,7 @@
   <section>
     <h2>2. Rúbrica y aplicantes</h2>
     <div id="rubrica" class="suave">Primero crea una vacante.</div>
+    <button id="sincronizar" disabled>Sincronizar correo</button>
     <button id="cargar" disabled>Cargar 5 aplicantes de prueba</button>
     <button id="evaluar" disabled>Evaluar pendientes</button>
     <p id="mensaje" role="status"></p>
@@ -138,11 +139,12 @@ function pintar() {
   $("comparativo").replaceChildren(conPuntaje.length ? el("table", {}, encabezado, ...filas) : "");
 
   $("otrosBloque").hidden = !sinPuntaje.length;
-  $("otros").replaceChildren(...sinPuntaje.map(a => el("li", {}, el("strong", {}, a.nombre), `: ${a.motivo || a.estado}`)));
+  $("otros").replaceChildren(...sinPuntaje.map(a => el("li", {}, el("strong", {}, a.nombre), a.estado === "revision_manual"
+    ? `: Requiere revisión manual. ${a.motivo}` : `: ${a.motivo || a.estado}`)));
 }
 
 function pintarVacante() {
-  $("cargar").disabled = $("evaluar").disabled = !vacante;
+  $("sincronizar").disabled = $("cargar").disabled = $("evaluar").disabled = !vacante;
   if (!vacante) return;
   $("rubrica").replaceChildren(el("p", {}, `Vacante activa: ${vacante.titulo} (${vacante.cupos} cupos, umbral ${vacante.umbral})`),
     el("ul", {}, ...vacante.rubrica.map(c => el("li", {}, el("strong", {}, `${c.nombre} (${c.peso} %)`), ": " + c.descripcion))));
@@ -174,6 +176,13 @@ $("formVacante").onsubmit = e => {
   });
 };
 
+$("sincronizar").onclick = () => accion("sincronizar", "Leyendo el correo…", async () => {
+  const r = await api("/correos/sincronizar", null, "POST");
+  await cargarRanking();
+  const manual = r.nuevos.filter(a => a.estado === "revision_manual").length;
+  return `${r.nuevos.length} aplicantes nuevos (${manual} requieren revisión manual); ${r.ya_procesados} correos ya procesados.`;
+});
+
 $("cargar").onclick = () => accion("cargar", "Cargando…", async () => {
   const r = await api("/aplicantes/demo", null, "POST");
   await cargarRanking();
@@ -196,10 +205,12 @@ $("confirmar").onclick = async () => {
 
 (async () => {
   const config = await api("/config");
-  if (config.modo_simulado) {
-    $("aviso").hidden = false;
-    $("aviso").textContent = "MODO SIMULADO: no hay ANTHROPIC_API_KEY. La rúbrica y los puntajes son de ejemplo y no sirven para decidir sobre personas.";
-  }
+  const avisos = [
+    config.modo_simulado && "MODO SIMULADO: no hay ANTHROPIC_API_KEY. La rúbrica y los puntajes son de ejemplo y no sirven para decidir sobre personas.",
+    config.correo_simulado && "CORREO SIMULADO: no hay credenciales de Gmail. «Sincronizar correo» lee correos ficticios de datos_demo."
+  ].filter(Boolean);
+  $("aviso").hidden = !avisos.length;
+  $("aviso").replaceChildren(...avisos.map(t => el("div", {}, t)));
   try { vacante = await api("/vacantes/activa"); } catch { vacante = null; }
   await cargarRanking();
 })().catch(err => decir(err.message));

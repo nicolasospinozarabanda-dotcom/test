@@ -1,4 +1,4 @@
-"""API: vacante -> rúbrica -> aplicantes -> evaluación en paralelo -> ranking -> selección."""
+"""API: vacante -> rúbrica -> correo o demo -> evaluación en paralelo -> ranking -> selección."""
 import logging
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
+import correo
 import demo
 import repositorio
 import scoring
@@ -17,6 +18,7 @@ CONCURRENCIA = 3
 log = logging.getLogger("uvicorn.error")
 app = FastAPI(title="Selección de candidatos")
 _evaluando = threading.Lock()  # evita que dos clics evalúen (y paguen) lo mismo
+_sincronizando = threading.Lock()
 
 
 class NuevaVacante(BaseModel):
@@ -37,7 +39,7 @@ def portal():
 
 @app.get("/config")
 def config():
-    return {"modo_simulado": scoring.modo_simulado()}
+    return {"modo_simulado": scoring.modo_simulado(), "correo_simulado": correo.modo_simulado()}
 
 
 @app.post("/vacantes", status_code=201)
@@ -66,6 +68,20 @@ def cargar_demo():
     return {"aplicantes": len(repositorio.listar_ranking(vacante["id"]))}
 
 
+@app.post("/correos/sincronizar")
+def sincronizar_correo():
+    """Crea los aplicantes de los correos nuevos y los deja pendientes de evaluación."""
+    vacante = vacante_activa()
+    with _sincronizando:
+        ya_procesados = {a["clave"] for a in repositorio.listar_ranking(vacante["id"])}
+        try:
+            nuevos, omitidos = correo.leer_correos(ya_procesados)
+        except RuntimeError as e:
+            raise HTTPException(502, str(e)) from e
+        entraron = [_ingresar(vacante, c) for c in nuevos]
+    return {"nuevos": entraron, "ya_procesados": omitidos}
+
+
 @app.post("/evaluar")
 def evaluar():
     vacante = vacante_activa()
@@ -88,6 +104,21 @@ def seleccion(s: Seleccion):
     except ValueError as e:
         raise HTTPException(400, str(e)) from e
     return ranking()
+
+
+def _ingresar(vacante, c):
+    """Un correo con problemas queda en revisión manual sin frenar a los demás."""
+    try:
+        textos, origen, motivo = correo.clasificar(c["archivos"])
+    except Exception:
+        log.exception("Error inesperado leyendo los adjuntos de un correo")
+        textos, origen, motivo = {}, [], "No se pudieron leer los adjuntos; revisa el log."
+    a = repositorio.guardar_aplicante(vacante["id"], c["correo_id"], c["nombre"], textos)
+    estado = "revision_manual" if motivo else "pendiente"
+    if motivo:
+        repositorio.actualizar_puntaje(a["id"], estado, motivo=motivo)
+    return {"nombre": c["nombre"], "estado": estado, "motivo": motivo,
+            "correo_id": c["correo_id"], "textos": origen}
 
 
 def _publico(aplicante):

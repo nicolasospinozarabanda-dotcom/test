@@ -1,4 +1,4 @@
-"""Extrae el texto de un PDF o DOCX."""
+"""Extrae el texto de un PDF (pypdf) o DOCX (python-docx)."""
 import io
 
 from docx import Document

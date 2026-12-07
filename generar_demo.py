@@ -91,5 +91,22 @@ if __name__ == "__main__":
         ("prueba_tecnica.docx", docx(["Reporte de prueba técnica", "Puntaje global: 74/100"])),
         ("prueba_psicotecnica.pdf", pdf(["Reporte de prueba psicotécnica", "Puntaje global: 70/100"])),
     ])
+    guardar("08_sofia", "DOCUMENTOS APLICANTE - SOFIA LEON", [  # hoja de vida escaneada (sin texto)
+        ("hoja_de_vida.pdf", pdf([])),
+        ("prueba_tecnica.docx", docx(["Reporte de prueba técnica", "Puntaje global: 70/100"])),
+        ("prueba_psicotecnica.pdf", pdf(["Reporte de prueba psicotécnica", "Puntaje global: 75/100"])),
+    ])
+    guardar("09_pablo", "documentos  aplicante -   PABLO NIETO ", [  # nombres que no dicen nada
+        ("archivo1.pdf", pdf(["Perfil profesional", "Experiencia laboral: 3 años con SQL y Python."])),
+        ("scan_02.docx", docx(["Reporte de prueba técnica", "Puntaje global: 77/100"])),
+        ("adjunto.pdf", pdf(["Informe psicométrico de personalidad", "Puntaje global: 73/100"])),
+    ])
     guardar("07_otro", "Consulta sobre la vacante", [])  # asunto distinto: se ignora
+    # Archivos sueltos para armar a mano el correo de prueba real.
+    muestra = CARPETA_DEMO.parent / "adjuntos_prueba"
+    muestra.mkdir(exist_ok=True)
+    (muestra / "hoja_de_vida.pdf").write_bytes(pdf(["Hoja de vida de PERSONA DE PRUEBA",
+        "Analista de datos con 4 años. Python, SQL, Power BI y estadística."]))
+    (muestra / "prueba_tecnica.docx").write_bytes(docx(["Reporte de prueba técnica", "Puntaje global: 83/100"]))
+    (muestra / "prueba_psicotecnica.pdf").write_bytes(pdf(["Reporte de prueba psicotécnica", "Puntaje global: 79/100"]))
     print(f"Correos generados en {CARPETA_DEMO}")

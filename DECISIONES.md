@@ -15,7 +15,12 @@
 | La rúbrica prohíbe puntuar por datos personales y obedecer órdenes dentro de documentos | Reduce sesgo e inyección de instrucciones | Es una instrucción, no una garantía; los datos igual llegan al modelo |
 | Evaluar en paralelo, máximo 3 a la vez (hilos) | Unas 3 veces más rápido sin saturar los límites de la API | Con muchos aplicantes la petición web sigue siendo larga |
 | JSON inválido: 1 reintento y luego estado `error` solo para ese aplicante | Un fallo no tumba a los demás ni descarta a nadie | Puede costar una llamada doble; un `error` no se vuelve a evaluar solo |
-| Gmail pospuesto; `correo.py` y `documentos.py` quedan sin conectar | Se prueba el núcleo primero | Hoy solo entran los aplicantes de prueba |
+| Gmail por IMAP en solo lectura, con contraseña de aplicación | Rápido de configurar y no altera el buzón | Menos seguro y controlable que OAuth; solo lee la bandeja de entrada |
+| Asunto tolerante a mayúsculas, espacios y tipo de guion | Menos correos perdidos por errores de digitación | Un asunto con otra redacción (o un reenvío «Fwd:») se ignora sin aviso |
+| Clasificar adjuntos por nombre y, si no basta, por palabras del contenido | Sin llamada extra al modelo y explicable | Un contenido ambiguo queda como faltante; un nombre engañoso se acepta tal cual |
+| Sin OCR: PDF escaneado, dañado o faltante va a «requiere revisión manual» | Nadie se descarta por un problema de archivos y el proceso sigue | Alguien debe revisarlos a mano |
+| No repetir correos según su Message-ID, por vacante; solo se bajan cabeceras de los ya vistos | Sin duplicados ni descargas repetidas | Un reenvío es un correo nuevo y duplica al aplicante; se olvida al reiniciar |
+| Sin credenciales, sincronizar lee los `.eml` de `datos_demo`; `/aplicantes/demo` queda de respaldo | La demo funciona aunque Gmail falle | Hay que mirar el aviso para saber si los correos son reales |
 | Una sola vacante activa (la última creada) | Endpoints simples, sin identificadores | No se pueden manejar dos procesos a la vez |
 | Modo simulado si no hay `ANTHROPIC_API_KEY` (en `.env` o entorno), decidido solo en `scoring.py` | Flujo completo sin credenciales; cambiar de modo no toca el resto | Puntajes y rúbrica de ejemplo; cambiar de modo exige reiniciar |
 | Los textos de los documentos no salen en `GET /ranking` | El portal expone menos datos personales | No se puede leer el documento original desde el portal |

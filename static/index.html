@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selección de candidatos</title>
+<style>
+  :root { --fondo:#f6f6f4; --tarjeta:#fcfcfb; --texto:#0b0b0b; --suave:#52514e; --borde:#dddcd6;
+          --barra:#2a78d6; --apagada:#a5a49c; --pista:#ecebe6; }
+  @media (prefers-color-scheme: dark) {
+    :root { --fondo:#111110; --tarjeta:#1a1a19; --texto:#fff; --suave:#c3c2b7; --borde:#383835;
+            --barra:#3987e5; --apagada:#6b6a64; --pista:#2c2c2a; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.45 system-ui, sans-serif; background:var(--fondo); color:var(--texto); }
+  main { max-width:960px; margin:0 auto; padding:20px; }
+  section { background:var(--tarjeta); border:1px solid var(--borde); border-radius:10px; padding:18px; margin-bottom:16px; }
+  h1 { font-size:22px; } h2 { font-size:17px; margin:0 0 12px; }
+  input, textarea, select, button { font:inherit; color:inherit; background:var(--tarjeta); border:1px solid var(--borde); border-radius:6px; padding:8px; }
+  input[type=text], textarea { width:100%; margin-bottom:8px; }
+  button { cursor:pointer; background:var(--barra); border-color:var(--barra); color:#fff; }
+  button:disabled { opacity:.5; cursor:default; }
+  .suave { color:var(--suave); font-size:13px; }
+  #aviso { border:2px solid #eda100; border-radius:10px; padding:10px 14px; margin-bottom:16px; }
+  #mensaje { min-height:22px; margin:8px 0 0; font-weight:600; }
+  .fila { display:grid; grid-template-columns:24px 170px 1fr 48px; gap:10px; align-items:center; padding:6px 0; }
+  .pista { position:relative; height:14px; background:var(--pista); border-radius:0 4px 4px 0; }
+  .barra { height:100%; background:var(--barra); border-radius:0 4px 4px 0; }
+  .descartado .barra { background:var(--apagada); }
+  .umbral { position:absolute; top:-4px; bottom:-4px; border-left:2px dashed var(--texto); }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tabla { overflow-x:auto; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { border-top:1px solid var(--borde); padding:10px; text-align:left; vertical-align:top; }
+  td { min-width:170px; } td .pista { margin:4px 0; height:10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Selección de candidatos</h1>
+  <div id="aviso" hidden></div>
+
+  <section>
+    <h2>1. Crear vacante</h2>
+    <form id="formVacante">
+      <input type="text" id="titulo" placeholder="Título" required minlength="3" value="Analista de datos">
+      <textarea id="descripcion" rows="3" placeholder="Descripción" required minlength="20">Buscamos analista de datos con Python, SQL, Power BI y estadística. Debe tener buena comunicación y trabajo en equipo.</textarea>
+      <label>Cupos <input type="number" id="cupos" min="1" max="100" value="2" required></label>
+      <label>Umbral <input type="number" id="umbral" min="0" max="100" value="60" required></label>
+      <button id="crear">Crear vacante</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>2. Rúbrica y aplicantes</h2>
+    <div id="rubrica" class="suave">Primero crea una vacante.</div>
+    <button id="cargar" disabled>Cargar 5 aplicantes de prueba</button>
+    <button id="evaluar" disabled>Evaluar pendientes</button>
+    <p id="mensaje" role="status"></p>
+  </section>
+
+  <section>
+    <h2>3. Ranking y selección</h2>
+    <p class="suave" id="leyenda"></p>
+    <div id="ranking"></div>
+    <button id="confirmar" disabled>Confirmar selección</button>
+  </section>
+
+  <section>
+    <h2>4. Comparativo por criterio</h2>
+    <div class="tabla" id="comparativo"></div>
+  </section>
+
+  <section id="otrosBloque" hidden>
+    <h2>No evaluados</h2>
+    <ul id="otros"></ul>
+  </section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let vacante = null, aplicantes = [], marcados = new Set();
+
+// Todo el texto entra con textContent: los nombres y evidencias vienen de correos externos.
+function el(etiqueta, props = {}, ...hijos) {
+  const nodo = Object.assign(document.createElement(etiqueta), props);
+  nodo.append(...hijos);
+  return nodo;
+}
+
+async function api(ruta, cuerpo, metodo = cuerpo ? "POST" : "GET") {
+  const r = await fetch(ruta, { method: metodo,
+    headers: cuerpo ? { "Content-Type": "application/json" } : {}, body: cuerpo && JSON.stringify(cuerpo) });
+  const datos = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof datos.detail === "string" ? datos.detail : "Error " + r.status);
+  return datos;
+}
+
+const decir = texto => $("mensaje").textContent = texto;
+
+function barra(puntaje, conUmbral) {
+  const pista = el("div", { className: "pista", title: `${puntaje} de 100` }, el("div", { className: "barra" }));
+  pista.firstChild.style.width = puntaje + "%";
+  if (conUmbral) {
+    const linea = el("div", { className: "umbral", title: "Umbral " + vacante.umbral });
+    linea.style.left = vacante.umbral + "%";
+    pista.append(linea);
+  }
+  return pista;
+}
+
+function pintar() {
+  const conPuntaje = aplicantes.filter(a => a.puntaje !== null);
+  const sinPuntaje = aplicantes.filter(a => a.puntaje === null);
+
+  $("ranking").replaceChildren(...conPuntaje.map(a => {
+    const casilla = el("input", { type: "checkbox", checked: marcados.has(a.id),
+      disabled: a.estado !== "evaluado" || (!marcados.has(a.id) && marcados.size >= vacante.cupos) });
+    casilla.setAttribute("aria-label", "Seleccionar " + a.nombre);
+    casilla.onchange = () => { casilla.checked ? marcados.add(a.id) : marcados.delete(a.id); pintar(); };
+    const etiqueta = a.estado === "descartado" ? "Descartado" : a.seleccionado ? "✔ Seleccionado" : "";
+    return el("div", { className: "fila " + a.estado }, casilla,
+      el("div", {}, a.nombre, el("div", { className: "suave" }, etiqueta)),
+      barra(a.puntaje, true), el("div", { className: "num" }, a.puntaje.toFixed(1)));
+  }));
+  if (!conPuntaje.length) $("ranking").append(el("p", { className: "suave" }, "Aún no hay aplicantes evaluados."));
+
+  $("confirmar").disabled = !conPuntaje.some(a => a.estado === "evaluado");
+  $("confirmar").textContent = `Confirmar selección (${marcados.size}/${vacante ? vacante.cupos : 0} cupos)`;
+
+  const encabezado = el("tr", {}, el("th", {}, "Criterio"),
+    ...conPuntaje.map(a => el("th", {}, a.nombre + (a.estado === "descartado" ? " (descartado)" : ""))));
+  const filas = (vacante ? vacante.rubrica : []).map((c, i) => el("tr", {},
+    el("th", { title: c.descripcion }, c.nombre, el("div", { className: "suave" }, `Peso ${c.peso} %`)),
+    ...conPuntaje.map(a => el("td", { className: a.estado },
+      el("strong", {}, String(a.criterios[i].puntaje)), barra(a.criterios[i].puntaje),
+      el("div", { className: "suave" }, a.criterios[i].evidencia)))));
+  $("comparativo").replaceChildren(conPuntaje.length ? el("table", {}, encabezado, ...filas) : "");
+
+  $("otrosBloque").hidden = !sinPuntaje.length;
+  $("otros").replaceChildren(...sinPuntaje.map(a => el("li", {}, el("strong", {}, a.nombre), `: ${a.motivo || a.estado}`)));
+}
+
+function pintarVacante() {
+  $("cargar").disabled = $("evaluar").disabled = !vacante;
+  if (!vacante) return;
+  $("rubrica").replaceChildren(el("p", {}, `Vacante activa: ${vacante.titulo} (${vacante.cupos} cupos, umbral ${vacante.umbral})`),
+    el("ul", {}, ...vacante.rubrica.map(c => el("li", {}, el("strong", {}, `${c.nombre} (${c.peso} %)`), ": " + c.descripcion))));
+  $("leyenda").textContent = `Puntaje final ponderado (0 a 100). Línea punteada: umbral ${vacante.umbral}. En gris: descartados.`;
+}
+
+async function cargarRanking() {
+  aplicantes = vacante ? await api("/ranking") : [];
+  marcados = new Set(aplicantes.filter(a => a.seleccionado).map(a => a.id));
+  pintarVacante();
+  pintar();
+}
+
+// Desactiva el botón mientras corre la acción y muestra cualquier error.
+async function accion(boton, texto, tarea) {
+  $(boton).disabled = true;
+  decir(texto);
+  try { decir(await tarea()); } catch (err) { decir(err.message); }
+  $(boton).disabled = false;
+}
+
+$("formVacante").onsubmit = e => {
+  e.preventDefault();
+  accion("crear", "Creando la vacante y su rúbrica…", async () => {
+    vacante = await api("/vacantes", { titulo: $("titulo").value, descripcion: $("descripcion").value,
+      cupos: Number($("cupos").value), umbral: Number($("umbral").value) });
+    await cargarRanking();
+    return "Vacante creada.";
+  });
+};
+
+$("cargar").onclick = () => accion("cargar", "Cargando…", async () => {
+  const r = await api("/aplicantes/demo", null, "POST");
+  await cargarRanking();
+  return `${r.aplicantes} aplicantes en la vacante.`;
+});
+
+$("evaluar").onclick = () => accion("evaluar", "Evaluando…", async () => {
+  const r = await api("/evaluar", null, "POST");
+  await cargarRanking();
+  return `${r.evaluados_ahora} aplicantes evaluados ahora.`;
+});
+
+$("confirmar").onclick = async () => {
+  try {
+    aplicantes = await api("/seleccion", { aplicante_ids: [...marcados] });
+    pintar();
+    decir(`Selección guardada: ${marcados.size} candidato(s).`);
+  } catch (err) { decir(err.message); }
+};
+
+(async () => {
+  const config = await api("/config");
+  if (config.modo_simulado) {
+    $("aviso").hidden = false;
+    $("aviso").textContent = "MODO SIMULADO: no hay ANTHROPIC_API_KEY. La rúbrica y los puntajes son de ejemplo y no sirven para decidir sobre personas.";
+  }
+  try { vacante = await api("/vacantes/activa"); } catch { vacante = null; }
+  await cargarRanking();
+})().catch(err => decir(err.message));
+</script>
+</body>
+</html>

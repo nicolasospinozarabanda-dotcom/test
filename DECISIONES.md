@@ -1,0 +1,28 @@
+# Decisiones
+
+| Elegimos | Ganamos | Perdemos |
+|---|---|---|
+| FastAPI + una sola página sin frameworks | Un solo servicio que desplegar, código corto | La interfaz no escalaría bien si crece |
+| Datos en memoria detrás de `repositorio.py` | Cero infraestructura; migrar a Postgres toca un archivo | Todo se borra al reiniciar; solo sirve con 1 proceso |
+| LLM con flujo fijo, no agente (1 llamada por aplicante) | Costo y comportamiento predecibles | No puede investigar ni pedir información faltante |
+| Modelo `claude-sonnet-5-5`, esfuerzo `medium` | Buen equilibrio entre costo y calidad | No es el modelo más capaz; el esfuerzo no está calibrado con casos reales |
+| Salida con esquema JSON y además validación en código | Un JSON malo nunca llega al ranking | Código de validación que mantener |
+| El código calcula el puntaje final | Cálculo auditable y repetible; cambiar pesos no requiere tocar el prompt | El modelo no puede compensar criterios según el caso |
+| El modelo genera la rúbrica (4 a 6 criterios, suman 100) al crear la vacante; el código la valida | Criterios propios de cada cargo y los mismos para todos sus aplicantes | Una llamada extra; nadie la aprueba antes de usarla y puede cambiar entre dos vacantes iguales |
+| Umbral por vacante (60 por defecto) con descarte automático | Cada cargo exige distinto; ahorra revisión manual | Puede descartar a alguien bueno por pocos puntos; conviene revisar los descartados |
+| Instrucciones, vacante y rúbrica primero con `cache_control` | Menor costo cuando el prefijo ya está en caché | Las 3 primeras llamadas en paralelo no lo aprovechan; si el prefijo es corto no se cachea nada |
+| Modelo de respaldo ante rechazos (`fallbacks: "default"`) | Un rechazo no deja al aplicante sin evaluar | Esa evaluación puede venir de otro modelo; es una función beta |
+| La rúbrica prohíbe puntuar por datos personales y obedecer órdenes dentro de documentos | Reduce sesgo e inyección de instrucciones | Es una instrucción, no una garantía; los datos igual llegan al modelo |
+| Evaluar en paralelo, máximo 3 a la vez (hilos) | Unas 3 veces más rápido sin saturar los límites de la API | Con muchos aplicantes la petición web sigue siendo larga |
+| JSON inválido: 1 reintento y luego estado `error` solo para ese aplicante | Un fallo no tumba a los demás ni descarta a nadie | Puede costar una llamada doble; un `error` no se vuelve a evaluar solo |
+| Gmail pospuesto; `correo.py` y `documentos.py` quedan sin conectar | Se prueba el núcleo primero | Hoy solo entran los aplicantes de prueba |
+| Una sola vacante activa (la última creada) | Endpoints simples, sin identificadores | No se pueden manejar dos procesos a la vez |
+| Modo simulado si no hay `ANTHROPIC_API_KEY` (en `.env` o entorno), decidido solo en `scoring.py` | Flujo completo sin credenciales; cambiar de modo no toca el resto | Puntajes y rúbrica de ejemplo; cambiar de modo exige reiniciar |
+| Los textos de los documentos no salen en `GET /ranking` | El portal expone menos datos personales | No se puede leer el documento original desde el portal |
+| Portal sin inicio de sesión | Menos alcance para el demo | **Quien tenga la URL ve datos de candidatos: no publicar con correos reales** |
+
+## Paso 8, solo diseño (no construido): aprender el perfil de los elegidos
+- Guardar por vacante los subpuntajes, la evidencia y quién fue elegido o no.
+- Con suficientes casos, resumir qué distingue a los elegidos y mostrarlo a Talento Humano como sugerencia de pesos o de rúbrica.
+- Una persona aprueba cada cambio: aprender solo de elecciones pasadas puede repetir sesgos.
+- Medir después el desempeño de los contratados; haber sido elegido no prueba que fuera la mejor opción.
